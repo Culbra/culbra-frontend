@@ -1,4 +1,4 @@
-import type { IdentityDocId } from "./identity";
+import { normaliseVideoLink } from "./video";
 
 export type Registration = {
   firstName: string;
@@ -11,14 +11,8 @@ export type Registration = {
   state: string;
   lga: string;
   address: string;
-};
-
-// The identity document images. They live only in memory (File objects) until
-// they are sent: never put them in localStorage or turn them into public URLs.
-export type IdentityUpload = {
-  type: IdentityDocId;
-  front: File;
-  back: File | null;
+  videoPlatform: string;
+  videoLink: string;
 };
 
 // Strips spaces, dashes and brackets: "+234 816 162 0571" -> "+2348161620571".
@@ -32,12 +26,9 @@ export function isNigerianPhone(phone: string): boolean {
   return /^(\+234|0)\d{10}$/.test(normalisePhone(phone));
 }
 
-// Packs the details and the images into one multipart request body, using the
-// field names the backend expects (snake_case).
-export function buildRegistrationFormData(
-  data: Registration,
-  identity: IdentityUpload,
-): FormData {
+// Packs the details into one multipart request body, using the field names the
+// backend expects (snake_case).
+export function buildRegistrationFormData(data: Registration): FormData {
   const body = new FormData();
   body.append("first_name", data.firstName.trim());
   body.append("last_name", data.lastName.trim());
@@ -49,12 +40,9 @@ export function buildRegistrationFormData(
   body.append("state", data.state);
   body.append("lga", data.lga);
   if (data.address.trim()) body.append("address", data.address.trim());
-  body.append("id_type", identity.type);
-  // ASSUMED field names for the images: confirm them with the backend dev.
-  body.append("id_front", identity.front, identity.front.name);
-  if (identity.back) {
-    body.append("id_back", identity.back, identity.back.name);
-  }
+  // ASSUMED field names for the video: confirm them with the backend dev.
+  body.append("video_platform", data.videoPlatform);
+  body.append("video_link", normaliseVideoLink(data.videoLink));
   return body;
 }
 
@@ -81,9 +69,8 @@ const FIELD_NAMES: Record<string, string> = {
   state: "State",
   lga: "Local government area",
   address: "Address",
-  id_type: "Identification type",
-  id_front: "Front of the document",
-  id_back: "Back of the document",
+  video_platform: "Social media platform",
+  video_link: "Video link",
 };
 
 function friendly(message: string): string {
@@ -102,15 +89,11 @@ function friendly(message: string): string {
     : text.charAt(0).toUpperCase() + text.slice(1) + ".";
 }
 
-// Sends the registration, with the identity images, to the backend as one
-// multipart request over HTTPS. Throws an Error with a readable message when
-// the request fails, so the form can show it. Nothing is stored in the
-// browser, and the backend must keep the images in private storage.
-export async function submitRegistration(
-  data: Registration,
-  identity: IdentityUpload,
-): Promise<void> {
-  const body = buildRegistrationFormData(data, identity);
+// Sends the registration to the backend as one multipart request over HTTPS.
+// Throws an Error with a readable message when the request fails, so the form
+// can show it. Nothing is stored in the browser.
+export async function submitRegistration(data: Registration): Promise<void> {
+  const body = buildRegistrationFormData(data);
 
   let response: Response;
   try {
