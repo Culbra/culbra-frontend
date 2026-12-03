@@ -18,7 +18,7 @@ export default function RegisterPage() {
         <ComingSoon
           eyebrow="Registration opens soon"
           title="Registration opens on"
-          accent="the 5th of December, 2026"
+          accent="the 9th of December, 2026"
           body="Be amongst the first to get into the Arena"
           registerButton
         />
